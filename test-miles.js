@@ -6,11 +6,11 @@ const g = (day, tenths, more = {}) => ({ id: `${day}g${more.began ?? 0}`, day, b
 const LAT = 33.4, LON = -111.8, UP = 111195, SIDE = UP * Math.cos(LAT * Math.PI / 180);
 function random(seed) { let a = seed; const u = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; return () => Math.sqrt(-2 * Math.log(u() || 1e-9)) * Math.cos(2 * Math.PI * u()); }
 // legs: [east meters, north meters, meters a second]. A leg [0, 0, seconds] is a stop.
-function drive(legs, { wrong = 4, acc = 8, seed = 1, speed = true, skip = () => false, drift = 0.9 } = {}) {
+function drive(legs, { wrong = 4, acc = 8, seed = 1, speed = true, skip = () => false, drift = 0.9, every = 1, bias = 1 } = {}) {
   const n = random(seed); let x = 0, y = 0, t = 0, ex = 0, ey = 0, real = 0, track = M.begin(0);
   const read = (v) => { // errors change slowly, the way a real receiver's do
     ex = drift * ex + Math.sqrt(1 - drift * drift) * wrong * n(); ey = drift * ey + Math.sqrt(1 - drift * drift) * wrong * n();
-    if (!skip(t)) track = M.add(track, { lat: LAT + (y + ey) / UP, lon: LON + (x + ex) / SIDE, acc, speed: speed ? v : null, t: t * 1000 });
+    if (t % every === 0 && !skip(t)) track = M.add(track, { lat: LAT + (y + ey) / UP, lon: LON + (x + ex) / SIDE, acc, speed: speed ? Math.max(0, v * bias + (v ? 0.4 * n() : 0)) : null, t: t * 1000 });
   };
   for (const [dx, dy, v] of legs) {
     const long = Math.hypot(dx, dy);
@@ -28,6 +28,8 @@ test('distance on the ground', () => {
 });
 test('a highway drive is right within 2 percent', () => { for (let seed = 1; seed <= 20; seed++) { const r = drive([[30000, 0, 30], [0, 20000, 32]], { seed }); assert.ok(Math.abs(off(r)) < 0.02, `${seed}: ${off(r)}`); assert.equal(r.track.gapMs, 0); } });
 test('city blocks with stops are right within 4 percent, with the phone giving its speed or not', () => { for (const speed of [true, false]) for (let seed = 1; seed <= 20; seed++) { const r = drive(block(20), { seed, speed }); assert.ok(Math.abs(off(r)) < 0.04, `${seed} ${speed}: ${off(r)}`); } });
+test('a jumpy signal does not add miles, at city speed or in slow traffic', () => { for (let seed = 1; seed <= 20; seed++) for (const drift of [0, 0.5, 0.9]) for (const legs of [block(20), [[4000, 0, 3]]]) { const r = drive(legs, { seed, wrong: 8, acc: 12, drift }); assert.ok(Math.abs(off(r)) < 0.05, `${seed} ${drift}: ${off(r)}`); } });
+test('a winding road and slow readings', () => { const wind = Array.from({ length: 600 }, (_, i) => [12 * Math.cos(Math.sin(i / 6) * 1.4), 12 * Math.sin(Math.sin(i / 6) * 1.4), 12]); for (let seed = 1; seed <= 20; seed++) { assert.ok(Math.abs(off(drive(wind, { seed }))) < 0.03); assert.ok(Math.abs(off(drive(block(20), { seed, every: 10 }))) < 0.10); } });
 test('a weak signal between tall buildings stays within 10 percent', () => { for (let seed = 1; seed <= 20; seed++) { const r = drive(block(20), { seed, wrong: 12, acc: 25 }); assert.ok(Math.abs(off(r)) < 0.10, `${seed}: ${off(r)}`); } });
 test('a parked car adds almost nothing in an hour', () => { for (const speed of [true, false]) for (let seed = 1; seed <= 20; seed++) { const m = drive([[0, 0, 3600]], { seed, speed }).track.meters; assert.ok(m < 100, `${seed} ${speed}: ${m}`); } });
 test('one wild reading does not add miles', () => {
@@ -66,10 +68,22 @@ test('the spreadsheet says how each drive was measured, and cannot run a note', 
   assert.match(c, /"'=HYPERLINK\(""x""\),y".*Odometer 1 to 2\r\n/); assert.match(c, /2026-12-01,09:05,10:00,12\.3,Lyft driving,0\.760,9\.35,"Phone location, not tracked for 8 min"/); assert.match(c, /2026-12-02,,,4,Lyft driving,0\.760,3\.04,Typed by hand/); assert.match(c, /Total,,,17\.3,,,13\.15,\r\n$/);
 });
 test('a copy comes back the same, a damaged one is refused whole', () => {
-  const a = [s('2026-12-01', 1, 2.5, 'x'), s('2026-12-02', 3, null), g('2026-12-03', 55, { gapMin: 2 }), g('2026-12-04', null, { began: 5000, ended: null, track: { meters: 5.5, gapMeters: 0, gapMs: 0, at: { lat: 1, lon: 2, t: 6000 }, seen: 6000 } })]; assert.deepEqual(M.read(M.write(a)), a);
+  const a = [s('2026-12-01', 1, 2.5, 'x'), s('2026-12-02', 3, null), g('2026-12-03', 55, { gapMin: 2 }), g('2026-12-04', null, { began: 5000, ended: null, track: { meters: 5.5, gapMeters: 0, gapMs: 0, at: { lat: 1, lon: 2, t: 6000 }, seen: 6000, run: null, v: 0 } })]; assert.deepEqual(M.read(M.write(a)), a);
   const bad = (f) => { const d = JSON.parse(M.write(a)); f(d.shifts, d); return M.read(JSON.stringify(d)); };
   for (const f of [(x) => { x[0].end = 0; }, (x) => { x[0].day = '2026-02-30'; }, (x) => { x[0].start = '1'; }, (x) => { x[1].id = x[0].id; }, (x) => { x[0].end = null; }, (x, d) => { d.v = 3; }, (x, d) => { d.v = 1; }, (x, d) => { d.shifts = null; }, (x) => { x[0] = null; }, (x) => { delete x[0].note; },
-    (x) => { x[2].tenths = 5.5; }, (x) => { x[2].tenths = -1; }, (x) => { x[2].tenths = null; }, (x) => { x[2].ended = 1; }, (x) => { x[2].how = 'guess'; }, (x) => { x[2].gapMin = '2'; }, (x) => { x[2].ended = null; }, (x) => { delete x[3].track; }, (x) => { x[3].track.meters = null; }, (x) => { x[3].track.at.lat = 'x'; }, (x) => { x[3].track.seen = null; }]) assert.equal(bad(f), null, String(f));
+    (x) => { x[2].tenths = 5.5; }, (x) => { x[2].tenths = -1; }, (x) => { x[2].tenths = null; }, (x) => { x[2].ended = 1; }, (x) => { x[2].how = 'guess'; }, (x) => { x[2].gapMin = '2'; }, (x) => { x[2].ended = null; }, (x) => { delete x[3].track; }, (x) => { x[3].track.meters = null; }, (x) => { x[3].track.at.lat = 'x'; }, (x) => { x[3].track.seen = null; }, (x) => { x[3].track.run = -1; }, (x) => { delete x[3].track.v; }]) assert.equal(bad(f), null, String(f));
   assert.equal(M.read('nope'), null); assert.equal(M.read(null), null);
 });
 test('records from the first version open as they are', () => assert.deepEqual(M.read('{"app":"mileage-log","v":1,"shifts":[{"id":"a","day":"2026-12-25","start":48210,"end":48214,"note":""},{"id":"b","day":"2026-12-25","start":48220,"end":null,"note":""}]}').map((x) => x.end), [48214, null]));
+test('a parked car with a weak signal and no speed adds nothing, and corners are not cut', () => {
+  const at = (x, y, t, more) => ({ lat: 33.45 + y / 110922, lon: -112.07 + x / 92880, acc: 8, speed: 12, t, ...more });
+  const miles = (spots) => spots.reduce(M.add, M.begin(0)).meters / 1609.344;
+  assert.equal(miles(Array.from({ length: 600 }, (_, i) => at(i % 2 ? 60 : 0, i % 3 ? 40 : 0, (i + 1) * 4000, { acc: 35, speed: null }))), 0);
+  const zigzag = [at(0, 0, 0 + 1000)]; let x = 0, y = 0; for (let i = 0; i < 400; i++) { if (i % 16 < 8) x += 12; else y += 12; zigzag.push(at(x, y, (i + 2) * 1000)); }
+  assert.ok(Math.abs(miles(zigzag) / (400 * 12 / 1609.344) - 1) < 0.03);
+});
+test('a first spot two miles off is dropped, not driven', () => {
+  let t = M.add(M.begin(0), { lat: 33.45, lon: -112.03, acc: 10, speed: 20, t: 1000 });
+  for (let i = 2; i < 300; i++) t = M.add(t, { lat: 33.45 + 20 * i / 110922, lon: -112.07, acc: 8, speed: 20, t: i * 1000 });
+  assert.ok(Math.abs(t.meters - 20 * 297) < 40);
+});
