@@ -10,6 +10,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png',
 
   let p = await fresh('2026-12-24T18:00:00-07:00');
   ok('starts with Start', (await text(p, '#go')) === 'Start');
+  ok('an iPhone is told to add it to the Home Screen first', await p.isVisible('#home'));
   await type(p, 'abc'); ok('words are refused', /Type the odometer/.test(await text(p, '#msg')) && (await saved(p)) === null);
   await type(p, '48,210'); ok('a drive starts', (await text(p, '#state')) === 'Driving');
   await p.reload(); ok('closing the page keeps the open drive', (await text(p, '#go')) === 'Stop');
@@ -37,5 +38,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png',
   const give = (t) => p.setInputFiles('#file', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(t) });
   await give('{}'); await p.waitForFunction(() => /not a mileage copy/.test(document.getElementById('msg').textContent)); ok('a wrong file is refused', (await saved(p)) === '{"damaged');
   await give(copy); await p.waitForFunction(() => /120\.5/.test(document.getElementById('tot').textContent)); ok('a copy comes back, and the damaged records are kept aside', (await p.evaluate(() => localStorage.getItem('mileage-log-unreadable'))) === '{"damaged'); ok('no page errors there', p.errs.length === 0);
+  { const c = await b.newContext({ ...phone }), q = await c.newPage(); await q.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true })); await q.goto(url); ok('the Home Screen app does not repeat it', !(await q.isVisible('#home'))); await c.close(); }
   await b.close(); srv.close(); console.log(`${n} passed`);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

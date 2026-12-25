@@ -21,7 +21,7 @@
   const dollars = (n) => (Math.round(n * 100 + 1e-6) / 100).toFixed(2);
 
   function year(shifts, y) {
-    const rows = shifts.filter((s) => s.end !== null && s.day.startsWith(`${y}-`)).sort((a, b) => (a.day + String(a.start).padStart(9, '0') < b.day + String(b.start).padStart(9, '0') ? -1 : 1));
+    const rows = shifts.filter((s) => s.end !== null && s.day.startsWith(`${y}-`)).sort((a, b) => (a.day === b.day ? a.start - b.start : a.day < b.day ? -1 : 1));
     const unpriced = rows.filter((s) => rate(s.day) === null).length;
     return { rows, unpriced, miles: rows.reduce((n, s) => n + tenthMiles(s), 0) / 10, amount: dollars(rows.reduce((n, s) => n + (raw(s) || 0), 0)) };
   }

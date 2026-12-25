@@ -98,6 +98,8 @@
   addEventListener('storage', (e) => { if (e.key === KEY) { load(); show(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !editing) show(); }); // the day may have changed
 
+  // On an iPhone, Safari and the Home Screen app keep separate records, and Safari may clear its own after a while.
+  $('home').hidden = !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) || navigator.standalone === true;
   try { load(); } catch { locked = true; }
   show();
   navigator.storage?.persist?.();
