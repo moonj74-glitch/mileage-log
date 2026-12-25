@@ -6,23 +6,26 @@
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;font:20px/1.4 system-ui,sans-serif;background:#f3f6f8;color:#12222e;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
 main{max-width:560px;margin:auto}h1{font-size:26px;margin:18px 0 6px}h2{font-size:21px;margin:26px 0 8px}
 section{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0002}
-label{display:block;font-weight:600;margin:8px 0 4px}input,select{font:inherit;width:100%;padding:12px;border:2px solid #7b909e;border-radius:10px;background:#fff;color:inherit;min-height:52px}#odo{font-size:32px}
+label{display:block;font-weight:600;margin:8px 0 4px}input,select{font:inherit;width:100%;padding:12px;border:2px solid #7b909e;border-radius:10px;background:#fff;color:inherit;min-height:52px}
 button{font:inherit;font-weight:700;min-height:52px;padding:10px 16px;border-radius:12px;border:2px solid #12324a;background:#fff;color:#12324a;cursor:pointer}
 button.go{width:100%;background:#0b6b3a;border-color:#0b6b3a;color:#fff;font-size:24px;min-height:68px;margin-top:12px}button.stop{background:#a3261a;border-color:#a3261a}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid #f5a623;outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}.big{font-size:30px;font-weight:800;margin:4px 0}.msg{font-weight:600;min-height:28px;margin:10px 0 0}.bad{color:#a3261a}
 ul{list-style:none;margin:0;padding:0}li{border-top:1px solid #d5dee4;padding:10px 0;display:flex;justify-content:space-between;align-items:center;gap:10px}li:first-child{border:0}small{color:#4a5c68}[hidden]{display:none!important}
+#dist{font-size:84px;font-weight:800;line-height:1;margin:8px 0 0;font-variant-numeric:tabular-nums}#live p{margin:8px 0}#light{display:inline-block;width:16px;height:16px;border-radius:50%;background:#e0a100;margin-right:8px;vertical-align:-1px}#light.on{background:#23a55a}
+body.driving{background:#0d1a24;color:#eef4f8}body.driving section{background:#16293a}body.driving small{color:#b5c6d2}body.driving li{border-color:#33506a}body.driving .bad,body.driving #gap{color:#ffc46b}body.driving button:not(.go){background:#16293a;color:#eef4f8;border-color:#7b909e}body.driving input,body.driving select{background:#0d1a24}body.driving .go{min-height:110px;font-size:34px}
 @media print{button,select,#now,#keep,#edit,.noprint{display:none!important}body{background:#fff;font-size:14px}section{box-shadow:none;padding:0}}
 </style></head><body><main>
 <h1>Mileage Log</h1>
-<p id="home" class="noprint" hidden><b>On an iPhone, do this first:</b> tap Share, then Add to Home Screen, and always open Mileage from there. The Home Screen app keeps its own records and cannot see drives typed here.</p>
 <section id="now"><p id="state" class="big"></p><p id="hint"></p>
-<form id="f"><label for="odo">Odometer number</label><input id="odo" inputmode="decimal" autocomplete="off" enterkeyhint="done"><button class="go" id="go"></button></form>
+<div id="live" hidden><p id="dist" aria-label="Miles so far"></p><p>miles so far</p><p><span id="light"></span><span id="signal" role="status"></span></p><p id="since"></p><p id="screen"></p><p id="gap" hidden></p></div>
+<button class="go" id="go"></button>
 <p id="msg" class="msg" role="status" aria-live="polite"></p></section>
-<section id="edit" hidden><h2 style="margin-top:0">Fix this drive</h2><form id="ef"><label for="ed">Date</label><input id="ed" type="date" required><label for="es">Start</label><input id="es" inputmode="decimal"><div id="eebox"><label for="ee">End</label><input id="ee" inputmode="decimal"></div><label for="en">Note (optional)</label><input id="en" maxlength="200">
+<p id="home" class="noprint"><small><b>On an iPhone:</b> the miles are counted only while this page is on the screen. If you switch to another app, counting stops until you come back. Always open the log the same way, in Safari or from the Home Screen icon: each keeps its own records.</small></p>
+<section id="edit" hidden><h2 id="etitle" style="margin-top:0"></h2><form id="ef"><label for="ed">Date</label><input id="ed" type="date" required><div id="mbox"><label for="em">Miles</label><input id="em" inputmode="decimal" autocomplete="off"></div><div id="odobox"><label for="es">Start odometer</label><input id="es" inputmode="decimal"><label for="ee">End odometer</label><input id="ee" inputmode="decimal"></div><label for="en">Note (optional)</label><input id="en" maxlength="200">
 <p id="emsg" class="msg bad" role="alert"></p><div class="row"><button>Save</button><button type="button" id="cancel">Cancel</button><button type="button" id="del">Delete</button></div></form></section>
 <section><label for="yr">Year</label><select id="yr"></select><p class="big" id="tot"></p><p id="amt"></p><p id="unpriced" class="bad" hidden></p>
-<div class="row"><button id="csv">Spreadsheet</button><button id="print">Print</button></div><h2>Drives</h2><ul id="list"></ul></section>
+<div class="row"><button id="csv">Spreadsheet</button><button id="print">Print</button></div><h2>Drives</h2><ul id="list"></ul><button id="add" class="noprint" style="width:100%;margin-top:12px">Add a drive you missed</button></section>
 <section id="keep"><h2 style="margin-top:0">Keep a copy</h2><p id="saved"></p><div class="row"><button id="copy">Save a copy</button><button id="restore">Bring back a copy</button></div><input id="file" type="file" accept=".json,application/json" hidden></section>
-<p><small>Your records stay on this phone. This log does not decide which miles count for taxes. Ask your tax preparer.</small></p>
+<p><small>Your records stay on this phone. The log keeps the miles and the times, not where you went. It does not decide which miles count for taxes. Ask your tax preparer.</small></p>
 </main><script src="miles.js"></script><script src="app.js"></script></body></html>
