@@ -1,9 +1,10 @@
 // Mileage log: the sums, with no page, no storage and no phone, so they can be tested alone.
 (function (root) {
-  // Business rate in tenths of a cent a mile. Checked on irs.gov 2026-12-24. Add a line when the IRS sets a new rate.
+  // Business rate in tenths of a cent a mile. Checked on irs.gov 2026-12-29. Add a line when the IRS sets a new rate.
   const RATES = [
     { from: '2026-01-01', to: '2026-06-30', tenths: 725 },
     { from: '2026-07-01', to: '2026-12-31', tenths: 760 },
+    { from: '2027-01-01', to: '2027-12-31', tenths: 765 },
   ];
   const METERS = 1609.344, DAY = /^\d{4}-\d{2}-\d{2}$/;
   const realDay = (d) => typeof d === 'string' && DAY.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
@@ -75,7 +76,7 @@
   function csv(shifts, y) {
     const t = year(shifts, y);
     const lines = [['Date', 'Started', 'Stopped', 'Miles', 'Purpose', 'Rate per mile', 'Amount', 'How it was measured']];
-    for (const s of t.rows) { const r = rate(s.day), timed = !old(s) && s.began !== s.ended; lines.push([s.day, timed ? clock(s.began) : '', timed ? clock(s.ended) : '', miles(s), s.note || 'Lyft driving', r === null ? 'no rate yet' : (r / 1000).toFixed(3), r === null ? '' : dollars(raw(s)), source(s)]); }
+    for (const s of t.rows) { const r = rate(s.day), timed = !old(s) && s.began !== s.ended; lines.push([s.day, timed ? clock(s.began) : '', timed ? clock(s.ended) : '', miles(s), s.note, r === null ? 'no rate yet' : (r / 1000).toFixed(3), r === null ? '' : dollars(raw(s)), source(s)]); }
     lines.push(['Total', '', '', t.miles, '', '', t.amount, '']);
     return '\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n';
   }

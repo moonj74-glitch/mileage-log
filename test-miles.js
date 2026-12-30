@@ -53,19 +53,20 @@ test('silence at the start and at the end is told', () => {
 
 // ---- The records
 test('each drive is priced by its own date', () => {
-  assert.equal(M.rate('2026-06-30'), 725); assert.equal(M.rate('2026-07-01'), 760); assert.equal(M.rate('2025-12-31'), null); assert.equal(M.rate('2027-01-01'), null);
+  assert.equal(M.rate('2026-06-30'), 725); assert.equal(M.rate('2026-07-01'), 760); assert.equal(M.rate('2025-12-31'), null); assert.equal(M.rate('2026-12-31'), 760); assert.equal(M.rate('2027-01-01'), 765); assert.equal(M.rate('2027-12-31'), 765); assert.equal(M.rate('2028-01-01'), null);
   const y = M.year([g('2026-07-01', 1000), g('2026-06-30', 1000)], '2026'); assert.equal(y.miles, 200); assert.equal(y.amount, '148.50'); assert.equal(y.rows[0].day, '2026-06-30');
 });
 test('tenths of a mile add up exactly, old drives and new together', () => { const y = M.year([...Array.from({ length: 500 }, (_, i) => s('2026-07-02', i, i + 0.1)), ...Array.from({ length: 500 }, (_, i) => g('2026-07-02', 1, { began: i }))], '2026'); assert.equal(y.miles, 100); assert.equal(y.amount, '76.00'); });
 test('drives of one day stay in order', () => { assert.deepEqual(M.year([s('2026-12-01', 48215, 48220), s('2026-12-01', 48210.4, 48214)], '2026').rows.map((r) => r.start), [48210.4, 48215]); assert.deepEqual(M.year([g('2026-12-01', 5, { began: 30, ended: 40 }), g('2026-12-01', 5, { began: 10, ended: 20 })], '2026').rows.map((r) => r.began), [10, 30]); });
 test('a drive still open is not counted', () => { assert.equal(M.year([s('2026-08-01', 5, null)], '2026').miles, 0); assert.equal(M.year([g('2026-08-01', null, { ended: null, track: M.begin(1000) })], '2026').miles, 0); });
-test('no rate: miles yes, dollars no, and it says so', () => { const y = M.year([g('2027-01-01', 100)], '2027'); assert.deepEqual([y.miles, y.amount, y.unpriced], [10, '0.00', 1]); assert.match(M.csv([g('2027-01-01', 100)], '2027'), /no rate yet/); });
+test('a 2027 drive gets the 2027 rate, and a purpose is only what was typed', () => { const c = M.csv([g('2027-01-01', 100), g('2027-01-02', 100, { note: 'Airport run' })], '2027'); assert.match(c, /2027-01-01,[^,]*,[^,]*,10,,0\.765,7\.65,/); assert.match(c, /2027-01-02,[^,]*,[^,]*,10,Airport run,0\.765,7\.65,/); assert.ok(!/Lyft/.test(c)); });
+test('no rate: miles yes, dollars no, and it says so', () => { const y = M.year([g('2028-01-01', 100)], '2028'); assert.deepEqual([y.miles, y.amount, y.unpriced], [10, '0.00', 1]); assert.match(M.csv([g('2028-01-01', 100)], '2028'), /no rate yet/); });
 test('typed numbers', () => { for (const [t, n] of [['48210', 48210], [' 48,210.4 ', 48210.4], ['1,234,567', 1234567], ['0', 0]]) assert.equal(M.number(t), n); for (const t of ['', 'abc', '-5', '1.25', '1e5', '12345678', '4,82', '48 210', 'NaN', null]) assert.equal(M.number(t), null, String(t)); });
 test('days', () => { assert.ok(M.realDay('2028-02-29')); for (const d of ['2026-02-29', '2026-13-01', '', null, '2026-1-1']) assert.ok(!M.realDay(d)); assert.equal(M.today(new Date(2026, 11, 31, 23, 59)), '2026-12-31'); });
 test('the spreadsheet says how each drive was measured, and cannot run a note', () => {
   const at = (h, m) => new Date(2026, 11, 1, h, m).getTime();
   const c = M.csv([s('2026-12-01', 1, 2, '=HYPERLINK("x"),y'), g('2026-12-01', 123, { began: at(9, 5), ended: at(10, 0), gapMin: 8 }), g('2026-12-02', 40, { how: 'hand', began: at(12, 0), ended: at(12, 0) })], '2026');
-  assert.match(c, /"'=HYPERLINK\(""x""\),y".*Odometer 1 to 2\r\n/); assert.match(c, /2026-12-01,09:05,10:00,12\.3,Lyft driving,0\.760,9\.35,"Phone location, not tracked for 8 min"/); assert.match(c, /2026-12-02,,,4,Lyft driving,0\.760,3\.04,Typed by hand/); assert.match(c, /Total,,,17\.3,,,13\.15,\r\n$/);
+  assert.match(c, /"'=HYPERLINK\(""x""\),y".*Odometer 1 to 2\r\n/); assert.match(c, /2026-12-01,09:05,10:00,12\.3,,0\.760,9\.35,"Phone location, not tracked for 8 min"/); assert.match(c, /2026-12-02,,,4,,0\.760,3\.04,Typed by hand/); assert.match(c, /Total,,,17\.3,,,13\.15,\r\n$/);
 });
 test('a copy comes back the same, a damaged one is refused whole', () => {
   const a = [s('2026-12-01', 1, 2.5, 'x'), s('2026-12-02', 3, null), g('2026-12-03', 55, { gapMin: 2 }), g('2026-12-04', null, { began: 5000, ended: null, track: { meters: 5.5, gapMeters: 0, gapMs: 0, at: { lat: 1, lon: 2, t: 6000 }, seen: 6000, run: null, v: 0 } })]; assert.deepEqual(M.read(M.write(a)), a);
